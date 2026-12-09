@@ -6,6 +6,7 @@ This comprehensive field manual covers Linux firewalling across all six binaries
 
 ![Netfilter-packate-traversal2](https://cdn.jsdelivr.net/gh/Amitmund/amitmund.github.io@main/docs/iptables/images/netfilter-packate-traversal2.png)
 
+
 ---
 
 ## Tier 1: Beginner — Inspection, Defaults, and Basic Filtering (1–25)
