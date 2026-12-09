@@ -4,6 +4,8 @@ This comprehensive field manual covers Linux firewalling across all six binaries
 
 ![Netfilter-packate-traversal1](https://cdn.jsdelivr.net/gh/Amitmund/amitmund.github.io@main/docs/iptables/images/netfilter-packate-traversal1.png)
 
+And Anoter view:
+
 ![Netfilter-packate-traversal2](https://cdn.jsdelivr.net/gh/Amitmund/amitmund.github.io@main/docs/iptables/images/netfilter-packate-traversal2.png)
 
 
