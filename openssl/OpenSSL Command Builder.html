@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>OpenSSL Command Builder</title>
+<meta name="claude:search" content="A form-based OpenSSL command builder. Pick a task such as generating keys, CSRs, self-signed certificates, inspecting certificates, testing TLS with s_client, PKCS#12, hashing, encryption, random bytes or password hashes. A note explains what the task does and the exact openssl command updates live with a flag-by-flag breakdown. Similar to a cheat sheet or command generator.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+--bg:#f3f5f4;--panel:#fff;--ink:#16211d;--mute:#5b6b65;--line:#d3dbd7;--acc:#0b6b52;--accfg:#fff;--note:#e4f1ec;--term:#10191a;--termfg:#c8f2dc}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1514;--panel:#172120;--ink:#e3ece8;--mute:#93a49d;--line:#2b3a36;--acc:#4fd1a5;--accfg:#06241b;--note:#1a2e28;--term:#0a0f0f;--termfg:#c8f2dc}}
+:root[data-theme="dark"]{--bg:#0f1514;--panel:#172120;--ink:#e3ece8;--mute:#93a49d;--line:#2b3a36;--acc:#4fd1a5;--accfg:#06241b;--note:#1a2e28;--term:#0a0f0f;--termfg:#c8f2dc}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Segoe UI",system-ui,sans-serif}
+header{padding:20px 20px 0;max-width:1100px;margin:auto}
+h1{margin:0;font:700 22px/1.2 Georgia,"Times New Roman",serif}
+header p{margin:4px 0 0;color:var(--mute);font-size:14px}
+.wrap{max-width:1100px;margin:auto;padding:16px 20px 40px;display:grid;grid-template-columns:200px 1fr;gap:20px}
+nav{display:flex;flex-direction:column;gap:4px}
+nav button{text-align:left;border:1px solid transparent;background:none;color:var(--ink);padding:8px 10px;border-radius:6px;font:inherit;cursor:pointer}
+nav button:hover{background:var(--panel)}
+nav button[aria-current=true]{background:var(--acc);color:var(--accfg);font-weight:600}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+main{min-width:0}
+.note{background:var(--note);border-left:4px solid var(--acc);padding:12px 14px;border-radius:4px;margin-bottom:16px}
+.note b{display:block;margin-bottom:2px}
+.form{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px}
+label{display:flex;flex-direction:column;gap:4px;font-size:14px;font-weight:600}
+label small{font-weight:400;color:var(--mute)}
+input[type=text],input[type=number],select{font:inherit;padding:7px 8px;border:1px solid var(--line);border-radius:5px;background:var(--bg);color:var(--ink);width:100%}
+label.ck{flex-direction:row;align-items:center;gap:8px;font-weight:500}
+.out{margin-top:16px;background:var(--term);color:var(--termfg);border-radius:8px;padding:14px;position:relative}
+.out code{display:block;font:14px/1.6 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-all;padding-right:70px}
+.copy{position:absolute;top:10px;right:10px;background:var(--acc);color:var(--accfg);border:0;border-radius:5px;padding:5px 12px;font:600 13px inherit;cursor:pointer}
+.bd{margin-top:16px;overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+td{padding:6px 10px;border-top:1px solid var(--line);vertical-align:top}
+td:first-child{font-family:ui-monospace,Menlo,Consolas,monospace;white-space:nowrap;color:var(--acc)}
+td:last-child{color:var(--mute)}
+@media(max-width:720px){.wrap{grid-template-columns:1fr}nav{flex-direction:row;overflow-x:auto}nav button{white-space:nowrap}}
+</style>
+</head>
+<body>
+<header><h1>OpenSSL command builder</h1><p>Pick a task, fill in the form, copy the command. Nothing leaves your browser.</p></header>
+<div class="wrap"><nav id="nav" aria-label="Tasks"></nav><main id="main"></main></div>
+<script>
+const q=s=>/^[\w@%+=:,./-]+$/.test(s)?s:"'"+String(s).replace(/'/g,"'\\''")+"'";
+const subj=v=>{let s='';[['C','c'],['ST','st'],['L','l'],['O','o'],['CN','cn']].forEach(([a,b])=>{if(v[b])s+='/'+a+'='+v[b]});return s};
+const dgsts=['sha256','sha384','sha512','sha1','md5','sha3-256','blake2b512'];
+const C=[
+{id:'key',t:'Generate private key',note:'Creates a new private key (RSA, EC or Ed25519) and saves it to a file. Keep this file secret. Add a passphrase to encrypt it on disk.',
+f:[{k:'type',l:'Key type',t:'select',o:['RSA','EC','Ed25519'],d:'RSA'},
+{k:'bits',l:'RSA key size',t:'select',o:['2048','3072','4096'],d:'3072',s:v=>v.type==='RSA'},
+{k:'curve',l:'EC curve',t:'select',o:['prime256v1','secp384r1','secp521r1'],d:'prime256v1',s:v=>v.type==='EC'},
+{k:'enc',l:'Protect with passphrase (AES-256)',t:'check',d:false},
+{k:'out',l:'Output file',t:'text',d:'private.key'}],
+b:v=>{const p=[['openssl','OpenSSL program'],['genpkey','generate a private key']];
+if(v.type==='RSA')p.push(['-algorithm RSA','RSA algorithm'],['-pkeyopt rsa_keygen_bits:'+v.bits,'key size in bits']);
+else if(v.type==='EC')p.push(['-algorithm EC','elliptic-curve algorithm'],['-pkeyopt ec_paramgen_curve:'+v.curve,'named curve'],['-pkeyopt ec_param_enc:named_curve','store the curve by name']);
+else p.push(['-algorithm ED25519','modern, fast elliptic-curve key']);
+if(v.enc)p.push(['-aes-256-cbc','encrypt the key; you will be asked for a passphrase']);
+p.push(['-out '+q(v.out),'write the key to this file']);return p}},
+
+{id:'csr',t:'CSR / self-signed cert',note:'Creates a certificate signing request (to send to a CA) or a self-signed certificate (for testing and internal use). Subject alternative names are what browsers actually check.',
+f:[{k:'mode',l:'Create',t:'select',o:['CSR','Self-signed certificate'],d:'CSR'},
+{k:'km',l:'Private key',t:'select',o:['Use existing key file','Generate new RSA key'],d:'Use existing key file'},
+{k:'key',l:'Key file',t:'text',d:'private.key',s:v=>v.km[0]==='U'},
+{k:'keyout',l:'New key output file',t:'text',d:'private.key',s:v=>v.km[0]==='G'},
+{k:'cn',l:'Common name (CN)',t:'text',d:'example.com'},{k:'o',l:'Organization (O)',t:'text',d:''},
+{k:'c',l:'Country (C, 2 letters)',t:'text',d:''},{k:'st',l:'State (ST)',t:'text',d:''},{k:'l',l:'City (L)',t:'text',d:''},
+{k:'san',l:'Subject alt names',t:'text',d:'DNS:example.com,DNS:www.example.com',h:'Comma list, e.g. DNS:a.com,IP:10.0.0.1'},
+{k:'days',l:'Valid days',t:'number',d:'365',s:v=>v.mode[0]==='S'},
+{k:'dg',l:'Digest',t:'select',o:['sha256','sha384','sha512'],d:'sha256'},
+{k:'out',l:'Output file',t:'text',d:'request.csr'}],
+b:v=>{const ss=v.mode[0]==='S',p=[['openssl','OpenSSL program'],['req',ss?'certificate requests and self-signed certs':'certificate requests']];
+p.push([ss?'-x509':'-new',ss?'output a self-signed certificate instead of a request':'create a new request']);
+if(v.km[0]==='G')p.push(['-newkey rsa:2048','generate a new 2048-bit RSA key'],['-noenc','do not encrypt the new key (use -nodes on OpenSSL 1.x)'],['-keyout '+q(v.keyout),'where to save the new key']);
+else p.push(['-key '+q(v.key),'sign using this existing private key']);
+if(ss)p.push(['-days '+v.days,'validity period']);
+p.push(['-'+v.dg,'signature digest']);
+const s=subj(v);if(s)p.push(['-subj '+q(s),'subject fields, no prompts']);
+if(v.san)p.push(['-addext '+q('subjectAltName='+v.san),'subject alternative names']);
+p.push(['-out '+q(v.out),'output file']);return p}},
+
+{id:'inspect',t:'Inspect a file',note:'Prints the readable contents of a certificate, CSR, key or CRL so you can check names, dates, issuer and fingerprints.',
+f:[{k:'obj',l:'File type',t:'select',o:['Certificate','CSR','Private key','CRL'],d:'Certificate'},
+{k:'in',l:'File',t:'text',d:'cert.pem'},
+{k:'der',l:'File is DER (binary), not PEM',t:'check',d:false},
+{k:'what',l:'Show',t:'select',o:['Everything','Subject','Issuer','Validity dates','SAN','SHA-256 fingerprint'],d:'Everything',s:v=>v.obj==='Certificate'}],
+b:v=>{const p=[['openssl','OpenSSL program']],c=v.obj==='Certificate',cmd={Certificate:'x509',CSR:'req','Private key':'pkey',CRL:'crl'}[v.obj];
+p.push([cmd,'work with '+v.obj.toLowerCase()+'s']);
+if(v.der)p.push(['-inform DER','input is binary DER']);
+p.push(['-in '+q(v.in),'input file']);
+if(c){const m={Everything:['-text','full details'],Subject:['-subject','who it was issued to'],Issuer:['-issuer','who signed it'],'Validity dates':['-dates','notBefore / notAfter'],SAN:['-ext subjectAltName','alternative names'],'SHA-256 fingerprint':['-fingerprint -sha256','fingerprint']}[v.what];
+p.push(m);}else{p.push(['-text','print full details']);if(v.obj==='CSR')p.push(['-verify','check the CSR signature']);}
+p.push(['-noout','do not print the encoded PEM block']);return p}},
+
+{id:'sclient',t:'Test a TLS server',note:'Connects to a server over TLS and shows its certificate chain, protocol and cipher. Useful for debugging expired certs, missing intermediates and SNI problems.',
+f:[{k:'host',l:'Host',t:'text',d:'example.com'},{k:'port',l:'Port',t:'number',d:'443'},
+{k:'sni',l:'Send SNI (server name)',t:'check',d:true},
+{k:'tls',l:'Force version',t:'select',o:['Any','TLS 1.2','TLS 1.3'],d:'Any'},
+{k:'st',l:'STARTTLS protocol',t:'select',o:['None','smtp','imap','pop3','ftp'],d:'None'},
+{k:'chain',l:'Show full chain (PEM)',t:'check',d:false},
+{k:'after',l:'Then print',t:'select',o:['Nothing (interactive output)','Certificate dates','Certificate subject and issuer'],d:'Nothing (interactive output)'}],
+b:v=>{const p=[['openssl','OpenSSL program'],['s_client','TLS client for testing servers'],['-connect '+q(v.host+':'+v.port),'server and port']];
+if(v.sni)p.push(['-servername '+q(v.host),'SNI, needed for shared hosting']);
+if(v.tls[0]==='T')p.push([v.tls.endsWith('2')?'-tls1_2':'-tls1_3','only allow this version']);
+if(v.st!=='None')p.push(['-starttls '+v.st,'upgrade a plain connection to TLS']);
+if(v.chain)p.push(['-showcerts','print every certificate sent']);
+if(v.after[0]!=='N'){p.push(['</dev/null','close input so the command exits'],['2>/dev/null','hide handshake noise'],['|','pipe into next command'],['openssl x509 -noout '+(v.after.includes('dates')?'-dates':'-subject -issuer'),'show the chosen fields']);}
+return p}},
+
+{id:'verify',t:'Verify a chain',note:'Checks that a certificate chains up to a trusted CA. Pass intermediates separately with the untrusted option.',
+f:[{k:'ca',l:'CA bundle file',t:'text',d:'ca.pem'},{k:'mid',l:'Intermediate file (optional)',t:'text',d:''},{k:'crt',l:'Certificate to check',t:'text',d:'cert.pem'}],
+b:v=>{const p=[['openssl','OpenSSL program'],['verify','validate a certificate chain'],['-CAfile '+q(v.ca),'trusted root CAs']];
+if(v.mid)p.push(['-untrusted '+q(v.mid),'intermediates, not trusted by themselves']);
+p.push([q(v.crt),'certificate to verify']);return p}},
+
+{id:'p12',t:'PKCS#12 (.p12 / .pfx)',note:'Bundles a key and certificate into one password-protected file, or unpacks one back into PEM.',
+f:[{k:'mode',l:'Action',t:'select',o:['Create .p12','Extract to PEM'],d:'Create .p12'},
+{k:'crt',l:'Certificate file',t:'text',d:'cert.pem',s:v=>v.mode[0]==='C'},{k:'key',l:'Private key file',t:'text',d:'private.key',s:v=>v.mode[0]==='C'},
+{k:'chain',l:'Chain file (optional)',t:'text',d:'',s:v=>v.mode[0]==='C'},{k:'name',l:'Friendly name',t:'text',d:'mycert',s:v=>v.mode[0]==='C'},
+{k:'p12',l:'.p12 file',t:'text',d:'bundle.p12',s:v=>v.mode[0]==='E'},
+{k:'out',l:'Output file',t:'text',d:'bundle.p12'}],
+b:v=>{const c=v.mode[0]==='C',p=[['openssl','OpenSSL program'],['pkcs12','PKCS#12 bundles']];
+if(c){p.push(['-export','build a bundle'],['-in '+q(v.crt),'certificate'],['-inkey '+q(v.key),'private key']);
+if(v.chain)p.push(['-certfile '+q(v.chain),'add intermediates']);
+if(v.name)p.push(['-name '+q(v.name),'label inside the bundle']);}
+else p.push(['-in '+q(v.p12),'bundle to read'],['-noenc','write keys unencrypted (use -nodes on OpenSSL 1.x)']);
+p.push(['-out '+q(v.out),'output file']);return p}},
+
+{id:'dgst',t:'Hash / HMAC / sign',note:'Computes a hash of a file, a keyed HMAC, or a digital signature made with a private key.',
+f:[{k:'mode',l:'Action',t:'select',o:['Hash','HMAC','Sign'],d:'Hash'},{k:'alg',l:'Algorithm',t:'select',o:dgsts,d:'sha256'},
+{k:'hk',l:'HMAC secret',t:'text',d:'secret',s:v=>v.mode==='HMAC'},{k:'sk',l:'Private key file',t:'text',d:'private.key',s:v=>v.mode==='Sign'},
+{k:'so',l:'Signature output',t:'text',d:'file.sig',s:v=>v.mode==='Sign'},{k:'in',l:'Input file',t:'text',d:'file.txt'}],
+b:v=>{const p=[['openssl','OpenSSL program'],['dgst','message digests'],['-'+v.alg,'hash algorithm']];
+if(v.mode==='HMAC')p.push(['-hmac '+q(v.hk),'secret key for HMAC']);
+if(v.mode==='Sign')p.push(['-sign '+q(v.sk),'sign with this private key'],['-out '+q(v.so),'signature file']);
+p.push([q(v.in),'file to process']);return p}},
+
+{id:'enc',t:'Encrypt / decrypt file',note:'Encrypts or decrypts a file with a passphrase. Uses PBKDF2 with many iterations to derive the key, which is the safe default.',
+f:[{k:'mode',l:'Action',t:'select',o:['Encrypt','Decrypt'],d:'Encrypt'},
+{k:'ci',l:'Cipher',t:'select',o:['aes-256-cbc','aes-256-ctr','aes-128-cbc','chacha20'],d:'aes-256-cbc'},
+{k:'it',l:'PBKDF2 iterations',t:'number',d:'600000'},{k:'b64',l:'Base64 text output',t:'check',d:false},
+{k:'in',l:'Input file',t:'text',d:'secret.txt'},{k:'out',l:'Output file',t:'text',d:'secret.txt.enc'}],
+b:v=>{const p=[['openssl','OpenSSL program'],['enc','symmetric encryption'],['-'+v.ci,'cipher']];
+p.push([v.mode==='Encrypt'?'-e':'-d',v.mode==='Encrypt'?'encrypt':'decrypt'],['-pbkdf2','derive key from passphrase with PBKDF2'],['-iter '+v.it,'iteration count'],['-salt','random salt']);
+if(v.b64)p.push(['-a','base64 encode/decode']);
+p.push(['-in '+q(v.in),'input'],['-out '+q(v.out),'output']);return p}},
+
+{id:'rand',t:'Random bytes',note:'Prints cryptographically secure random bytes. Handy for secrets, tokens and keys.',
+f:[{k:'n',l:'Number of bytes',t:'number',d:'32'},{k:'fm',l:'Format',t:'select',o:['hex','base64'],d:'hex'}],
+b:v=>[['openssl','OpenSSL program'],['rand','random generator'],['-'+v.fm,'output format'],[String(v.n),'bytes to generate']]},
+
+{id:'passwd',t:'Password hash',note:'Creates a crypt-style hash of a password, for example for /etc/shadow or htpasswd files.',
+f:[{k:'al',l:'Algorithm',t:'select',o:['-6 (SHA-512)','-5 (SHA-256)','-apr1 (Apache MD5)','-1 (MD5, weak)'],d:'-6 (SHA-512)'},{k:'pw',l:'Password',t:'text',d:'changeme'}],
+b:v=>[['openssl','OpenSSL program'],['passwd','password hashing'],[v.al.split(' ')[0],'hash scheme'],[q(v.pw),'password (shell history will keep it)']]}
+];
+const S={};C.forEach(c=>{S[c.id]={};c.f.forEach(f=>S[c.id][f.k]=f.d)});
+let cur=C[0].id;
+const el=(t,a={},...k)=>{const e=document.createElement(t);for(const x in a){if(x==='class')e.className=a[x];else if(x==='text')e.textContent=a[x];else e.setAttribute(x,a[x])}k.forEach(c=>e.append(c));return e};
+const nav=document.getElementById('nav'),main=document.getElementById('main');
+function drawNav(){nav.replaceChildren(...C.map(c=>{const b=el('button',{text:c.t,type:'button'});b.setAttribute('aria-current',c.id===cur);b.onclick=()=>{cur=c.id;drawNav();draw()};return b}))}
+function draw(){const c=C.find(x=>x.id===cur),v=S[cur];
+const form=el('div',{class:'form'});
+c.f.forEach(f=>{if(f.s&&!f.s(v))return;let inp,lab;
+if(f.t==='select'){inp=el('select');f.o.forEach(o=>{const op=el('option',{text:o});op.value=o;inp.append(op)});inp.value=v[f.k];inp.onchange=()=>{v[f.k]=inp.value;draw()}}
+else if(f.t==='check'){inp=el('input',{type:'checkbox'});inp.checked=v[f.k];inp.onchange=()=>{v[f.k]=inp.checked;out()};lab=el('label',{class:'ck'},inp,f.l);form.append(lab);return}
+else{inp=el('input',{type:f.t});inp.value=v[f.k];inp.oninput=()=>{v[f.k]=inp.value;out()}}
+lab=el('label',{},f.l);if(f.h)lab.append(el('small',{text:f.h}));lab.append(inp);form.append(lab)});
+const code=el('code'),copy=el('button',{class:'copy',type:'button',text:'Copy'}),box=el('div',{class:'out'},code,copy),bd=el('div',{class:'bd'});
+function out(){const p=c.b(v);code.textContent=p.map(x=>x[0]).join(' ');
+const t=el('table');p.forEach(x=>t.append(el('tr',{},el('td',{text:x[0]}),el('td',{text:x[1]}))));bd.replaceChildren(t)}
+copy.onclick=async()=>{const s=code.textContent;let ok=false;try{await navigator.clipboard.writeText(s);ok=true}catch(e){try{const r=document.createRange();r.selectNodeContents(code);const g=getSelection();g.removeAllRanges();g.addRange(r);ok=document.execCommand('copy')}catch(e2){}}
+copy.textContent=ok?'Copied':'Select and copy';setTimeout(()=>copy.textContent='Copy',1500)};
+out();main.replaceChildren(el('div',{class:'note'},el('b',{text:'What this does'}),c.note),form,box,bd)}
+drawNav();draw();
+</script>
+</body>
+</html>
